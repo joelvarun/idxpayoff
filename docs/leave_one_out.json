@@ -1,0 +1,68 @@
+{
+  "base_ms": 78.01230833865702,
+  "rows": [
+    {
+      "index": "events(kind, customer_id)",
+      "without_ms": 1897.4788029445335,
+      "delta_ms": 1819.4664946058765,
+      "delta_percent": 2332.2813199007546,
+      "bytes_freed": 2830336
+    },
+    {
+      "index": "order_items(order_id, product_id)",
+      "without_ms": 1754.8372995806858,
+      "delta_ms": 1676.8249912420288,
+      "delta_percent": 2149.436450416018,
+      "bytes_freed": 5246976
+    },
+    {
+      "index": "events(kind, ts)",
+      "without_ms": 582.3021059622988,
+      "delta_ms": 504.2897976236418,
+      "delta_percent": 646.4233764683435,
+      "bytes_freed": 3268608
+    },
+    {
+      "index": "orders(customer_id, placed_ts)",
+      "without_ms": 462.48499560169876,
+      "delta_ms": 384.47268726304173,
+      "delta_percent": 492.83593249672634,
+      "bytes_freed": 2650112
+    },
+    {
+      "index": "order_items(product_id, qty)",
+      "without_ms": 395.9187953732908,
+      "delta_ms": 317.90648703463376,
+      "delta_percent": 407.5081148151378,
+      "bytes_freed": 5378048
+    },
+    {
+      "index": "customers(email, region_id)",
+      "without_ms": 151.76239144057035,
+      "delta_ms": 73.75008310191333,
+      "delta_percent": 94.5364708114506,
+      "bytes_freed": 1216512
+    },
+    {
+      "index": "products(brand_id)",
+      "without_ms": 137.11180014070123,
+      "delta_ms": 59.09949180204421,
+      "delta_percent": 75.75662489755986,
+      "bytes_freed": 270336
+    },
+    {
+      "index": "orders(status, placed_ts)",
+      "without_ms": 113.44259895849973,
+      "delta_ms": 35.43029061984271,
+      "delta_percent": 45.41628285890129,
+      "bytes_freed": 1941504
+    },
+    {
+      "index": "customers(region_id, tier)",
+      "without_ms": 82.67730171792209,
+      "delta_ms": 4.66499337926507,
+      "delta_percent": 5.979817132206882,
+      "bytes_freed": 315392
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Demo artifacts: the database is generated, the results JSON and the chart are
+# committed on purpose because the README cites their numbers.
+examples/*.db
+examples/*.db-wal
+examples/*.db-shm
+_*.log
+_*.json
+.pytest_cache/

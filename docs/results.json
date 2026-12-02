@@ -1,0 +1,1014 @@
+{
+  "db": "examples/shop.db",
+  "workload": {
+    "name": "shop-one-second",
+    "reads": [
+      {
+        "id": "orders_by_customer",
+        "weight": 40.0,
+        "sql": "SELECT id, placed_ts, status, total_cents FROM orders WHERE customer_id = 4211"
+      },
+      {
+        "id": "orders_in_window",
+        "weight": 2.0,
+        "sql": "SELECT count(*) FROM orders WHERE placed_ts BETWEEN 1670000000 AND 1671000000"
+      },
+      {
+        "id": "items_by_product",
+        "weight": 15.0,
+        "sql": "SELECT count(*), sum(qty) FROM order_items WHERE product_id = 3312"
+      },
+      {
+        "id": "items_of_order",
+        "weight": 60.0,
+        "sql": "SELECT product_id, qty, unit_cents FROM order_items WHERE order_id = 90210"
+      },
+      {
+        "id": "events_of_customer",
+        "weight": 30.0,
+        "sql": "SELECT ts FROM events WHERE customer_id = 777 AND kind = 3"
+      },
+      {
+        "id": "region_status_join",
+        "weight": 4.0,
+        "sql": "SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.region_id = 5 AND o.status = 2 LIMIT 50"
+      },
+      {
+        "id": "category_rollup",
+        "weight": 1.0,
+        "sql": "SELECT p.id, sum(i.qty) FROM order_items i JOIN products p ON p.id = i.product_id WHERE p.category_id = 11 GROUP BY p.id"
+      },
+      {
+        "id": "recent_by_status",
+        "weight": 6.0,
+        "sql": "SELECT id, placed_ts FROM orders WHERE status = 1 ORDER BY placed_ts DESC LIMIT 25"
+      },
+      {
+        "id": "items_of_customer",
+        "weight": 8.0,
+        "sql": "SELECT count(*) FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.customer_id = 1500"
+      },
+      {
+        "id": "tier_mix_in_region",
+        "weight": 2.0,
+        "sql": "SELECT c.tier, count(*) FROM customers c WHERE c.region_id = 3 GROUP BY c.tier"
+      },
+      {
+        "id": "brand_price_filter",
+        "weight": 5.0,
+        "sql": "SELECT id, price_cents FROM products WHERE brand_id = 55 AND price_cents > 20000"
+      },
+      {
+        "id": "event_kind_rollup",
+        "weight": 1.0,
+        "sql": "SELECT e.kind, count(*) FROM events e WHERE e.ts > 1690000000 GROUP BY e.kind"
+      },
+      {
+        "id": "customer_by_email",
+        "weight": 50.0,
+        "sql": "SELECT id, tier FROM customers WHERE email = 'customer029999@example.invalid'"
+      },
+      {
+        "id": "brand_order_join",
+        "weight": 3.0,
+        "sql": "SELECT o.id FROM orders o JOIN order_items i ON i.order_id = o.id JOIN products p ON p.id = i.product_id WHERE p.brand_id = 9 AND o.status = 0 LIMIT 100"
+      },
+      {
+        "id": "customer_range_status",
+        "weight": 3.0,
+        "sql": "SELECT count(*) FROM orders WHERE customer_id BETWEEN 100 AND 400 AND status = 4"
+      }
+    ],
+    "writes": [
+      {
+        "id": "insert_items",
+        "weight": 1.0,
+        "sql": "WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < 200) INSERT INTO order_items(id, order_id, product_id, qty, unit_cents) SELECT 10000000 + i, (i * 7919) % 120000, (i * 104729) % 6000, 1 + (i % 5), 100 + (i % 40000) FROM s"
+      },
+      {
+        "id": "insert_events",
+        "weight": 1.0,
+        "sql": "WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < 200) INSERT INTO events(id, customer_id, kind, ts) SELECT 10000000 + i, (i * 7919) % 30000, i % 8, 1690000000 + i FROM s"
+      },
+      {
+        "id": "update_order_status",
+        "weight": 1.0,
+        "sql": "UPDATE orders SET status = (id * 3) % 5 WHERE id <= 200"
+      }
+    ]
+  },
+  "budget_bytes": null,
+  "candidates": [
+    {
+      "name": "idxpayoff_order_items__order_id_product_id_qty_unit_cents",
+      "label": "order_items(order_id, product_id, qty, unit_cents)",
+      "bytes": 5959680,
+      "write_overhead_ms": 12.477700016461313,
+      "read_gain_ms": 1111.191593692638
+    },
+    {
+      "name": "idxpayoff_order_items__product_id_qty",
+      "label": "order_items(product_id, qty)",
+      "bytes": 3825664,
+      "write_overhead_ms": 12.719299993477762,
+      "read_gain_ms": 184.9218934075907
+    },
+    {
+      "name": "idxpayoff_orders__customer_id_placed_ts_status_total_cents",
+      "label": "orders(customer_id, placed_ts, status, total_cents)",
+      "bytes": 2560000,
+      "write_overhead_ms": 12.49280001502484,
+      "read_gain_ms": -382.38480896689
+    },
+    {
+      "name": "idxpayoff_customers__email_tier",
+      "label": "customers(email, tier)",
+      "bytes": 1204224,
+      "write_overhead_ms": 1.5333000337705016,
+      "read_gain_ms": -79.54200194217265
+    },
+    {
+      "name": "idxpayoff_customers__region_id_tier",
+      "label": "customers(region_id, tier)",
+      "bytes": 315392,
+      "write_overhead_ms": 1.128900097683072,
+      "read_gain_ms": -321.01690978743136
+    },
+    {
+      "name": "idxpayoff_events__customer_id_kind",
+      "label": "events(customer_id, kind)",
+      "bytes": 2535424,
+      "write_overhead_ms": 13.233099947683513,
+      "read_gain_ms": 80.14499198179692
+    },
+    {
+      "name": "idxpayoff_events__customer_id_ts",
+      "label": "events(customer_id, ts)",
+      "bytes": 3186688,
+      "write_overhead_ms": 15.575800207443535,
+      "read_gain_ms": 185.96369645092636
+    },
+    {
+      "name": "idxpayoff_events__kind_ts",
+      "label": "events(kind, ts)",
+      "bytes": 2940928,
+      "write_overhead_ms": 0.8860998786985874,
+      "read_gain_ms": -1784.645207459107
+    },
+    {
+      "name": "idxpayoff_orders__customer_id_placed_ts",
+      "label": "orders(customer_id, placed_ts)",
+      "bytes": 1904640,
+      "write_overhead_ms": 0.8720001205801964,
+      "read_gain_ms": -420.0758076040074
+    },
+    {
+      "name": "idxpayoff_orders__status_customer_id",
+      "label": "orders(status, customer_id)",
+      "bytes": 1495040,
+      "write_overhead_ms": 15.134100103750825,
+      "read_gain_ms": 44.62959570810199
+    },
+    {
+      "name": "idxpayoff_orders__status_placed_ts",
+      "label": "orders(status, placed_ts)",
+      "bytes": 1732608,
+      "write_overhead_ms": 18.364500137977302,
+      "read_gain_ms": -109.6197065198794
+    },
+    {
+      "name": "idxpayoff_products__brand_id_price_cents",
+      "label": "products(brand_id, price_cents)",
+      "bytes": 81920,
+      "write_overhead_ms": 1.3886999804526567,
+      "read_gain_ms": -199.40680789295584
+    },
+    {
+      "name": "idxpayoff_products__category_id_price_cents",
+      "label": "products(category_id, price_cents)",
+      "bytes": 77824,
+      "write_overhead_ms": 0.2471000188961625,
+      "read_gain_ms": -56.68750579934567
+    },
+    {
+      "name": "idxpayoff_customers__email_region_id",
+      "label": "customers(email, region_id)",
+      "bytes": 1216512,
+      "write_overhead_ms": 0.25910011027008295,
+      "read_gain_ms": 48.00419241655618
+    },
+    {
+      "name": "idxpayoff_customers__region_id_email",
+      "label": "customers(region_id, email)",
+      "bytes": 1212416,
+      "write_overhead_ms": 0.606300076469779,
+      "read_gain_ms": -50.436307094059885
+    },
+    {
+      "name": "idxpayoff_events__kind_customer_id",
+      "label": "events(kind, customer_id)",
+      "bytes": 2535424,
+      "write_overhead_ms": 6.639300147071481,
+      "read_gain_ms": -387.73290696553886
+    },
+    {
+      "name": "idxpayoff_order_items__order_id_product_id",
+      "label": "order_items(order_id, product_id)",
+      "bytes": 4407296,
+      "write_overhead_ms": 12.723700026981533,
+      "read_gain_ms": 1108.6067869327962
+    },
+    {
+      "name": "idxpayoff_order_items__product_id_order_id",
+      "label": "order_items(product_id, order_id)",
+      "bytes": 4407296,
+      "write_overhead_ms": 13.631399953737855,
+      "read_gain_ms": 712.3938923468813
+    },
+    {
+      "name": "idxpayoff_orders__customer_id_status",
+      "label": "orders(customer_id, status)",
+      "bytes": 1495040,
+      "write_overhead_ms": 10.798000148497522,
+      "read_gain_ms": -466.86760568991303
+    },
+    {
+      "name": "idxpayoff_products__brand_id_category_id",
+      "label": "products(brand_id, category_id)",
+      "bytes": 69632,
+      "write_overhead_ms": 1.1778000043705106,
+      "read_gain_ms": -168.03510929457843
+    },
+    {
+      "name": "idxpayoff_products__category_id_brand_id",
+      "label": "products(category_id, brand_id)",
+      "bytes": 69632,
+      "write_overhead_ms": 1.8820000113919377,
+      "read_gain_ms": -107.56090271752328
+    },
+    {
+      "name": "idxpayoff_customers__email",
+      "label": "customers(email)",
+      "bytes": 1155072,
+      "write_overhead_ms": 0.45139994472265244,
+      "read_gain_ms": -0.4786079516634345
+    },
+    {
+      "name": "idxpayoff_customers__region_id",
+      "label": "customers(region_id)",
+      "bytes": 270336,
+      "write_overhead_ms": 0.7263000588864088,
+      "read_gain_ms": -203.39300867635757
+    },
+    {
+      "name": "idxpayoff_events__customer_id",
+      "label": "events(customer_id)",
+      "bytes": 2183168,
+      "write_overhead_ms": 15.961900120601058,
+      "read_gain_ms": 152.9947891831398
+    },
+    {
+      "name": "idxpayoff_events__kind",
+      "label": "events(kind)",
+      "bytes": 1933312,
+      "write_overhead_ms": 0.9592000860720873,
+      "read_gain_ms": -199.89141239784658
+    },
+    {
+      "name": "idxpayoff_order_items__order_id",
+      "label": "order_items(order_id)",
+      "bytes": 3510272,
+      "write_overhead_ms": 12.265599914826453,
+      "read_gain_ms": 918.4934860095382
+    },
+    {
+      "name": "idxpayoff_order_items__product_id",
+      "label": "order_items(product_id)",
+      "bytes": 3280896,
+      "write_overhead_ms": 12.655999977141619,
+      "read_gain_ms": 161.91928589250892
+    },
+    {
+      "name": "idxpayoff_orders__customer_id",
+      "label": "orders(customer_id)",
+      "bytes": 1302528,
+      "write_overhead_ms": 4.888800089247525,
+      "read_gain_ms": -492.4774032551795
+    },
+    {
+      "name": "idxpayoff_orders__status",
+      "label": "orders(status)",
+      "bytes": 1126400,
+      "write_overhead_ms": 0.5974001251161098,
+      "read_gain_ms": -93.09890761505812
+    },
+    {
+      "name": "idxpayoff_products__brand_id",
+      "label": "products(brand_id)",
+      "bytes": 61440,
+      "write_overhead_ms": 0.28090004343539476,
+      "read_gain_ms": -139.13700880948454
+    },
+    {
+      "name": "idxpayoff_products__category_id",
+      "label": "products(category_id)",
+      "bytes": 61440,
+      "write_overhead_ms": 0.9510999079793692,
+      "read_gain_ms": -208.74611020553857
+    },
+    {
+      "name": "idxpayoff_events__ts",
+      "label": "events(ts)",
+      "bytes": 2584576,
+      "write_overhead_ms": 1.151100150309503,
+      "read_gain_ms": -232.35151392873377
+    }
+  ],
+  "solve": {
+    "objective_ms": 131.4864084124565,
+    "dual_bound_ms": 131.4864084124565,
+    "gap_percent": 0.0,
+    "variables": 186,
+    "constraints": 154,
+    "seconds": 0.015428300015628338,
+    "status": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+    "chosen": [
+      "idxpayoff_customers__email_region_id",
+      "idxpayoff_customers__region_id_tier",
+      "idxpayoff_events__kind_customer_id",
+      "idxpayoff_events__kind_ts",
+      "idxpayoff_order_items__order_id_product_id",
+      "idxpayoff_order_items__product_id_qty",
+      "idxpayoff_orders__customer_id_placed_ts",
+      "idxpayoff_orders__status_placed_ts",
+      "idxpayoff_products__brand_id"
+    ]
+  },
+  "refinement": {
+    "improvement_percent": 0.0,
+    "evaluations": 6,
+    "model_error": {
+      "count": 6.0,
+      "mean_abs_percent": 34.14075836542796,
+      "worst_percent": -40.895138710339275
+    },
+    "steps": [
+      {
+        "kind": "seed",
+        "indexes": 9,
+        "chosen": [
+          "customers(email, region_id)",
+          "customers(region_id, tier)",
+          "events(kind, customer_id)",
+          "events(kind, ts)",
+          "order_items(order_id, product_id)",
+          "order_items(product_id, qty)",
+          "orders(customer_id, placed_ts)",
+          "orders(status, placed_ts)",
+          "products(brand_id)"
+        ],
+        "predicted_ms": 131.4864084124565,
+        "measured_ms": 78.46150570549071,
+        "index_bytes": 18939904,
+        "accepted": true
+      },
+      {
+        "kind": "milp-cut",
+        "indexes": 9,
+        "chosen": [
+          "customers(email)",
+          "customers(region_id, tier)",
+          "events(kind, customer_id)",
+          "events(kind, ts)",
+          "order_items(order_id, product_id)",
+          "order_items(product_id, qty)",
+          "orders(customer_id, placed_ts)",
+          "orders(status, placed_ts)",
+          "products(brand_id)"
+        ],
+        "predicted_ms": 131.71370269265026,
+        "measured_ms": 77.84920127596706,
+        "index_bytes": 20967424,
+        "accepted": false
+      },
+      {
+        "kind": "add",
+        "indexes": 10,
+        "chosen": [
+          "customers(email, region_id)",
+          "customers(region_id, tier)",
+          "events(kind, customer_id)",
+          "events(kind, ts)",
+          "order_items(order_id, product_id)",
+          "order_items(product_id, qty)",
+          "orders(customer_id, placed_ts)",
+          "orders(status, placed_ts)",
+          "products(brand_id)",
+          "products(category_id, price_cents)"
+        ],
+        "predicted_ms": 131.73350843135267,
+        "measured_ms": 78.89429957140237,
+        "index_bytes": 21106688,
+        "accepted": false
+      },
+      {
+        "kind": "add",
+        "indexes": 10,
+        "chosen": [
+          "customers(email)",
+          "customers(email, region_id)",
+          "customers(region_id, tier)",
+          "events(kind, customer_id)",
+          "events(kind, ts)",
+          "order_items(order_id, product_id)",
+          "order_items(product_id, qty)",
+          "orders(customer_id, placed_ts)",
+          "orders(status, placed_ts)",
+          "products(brand_id)"
+        ],
+        "predicted_ms": 131.93780835717916,
+        "measured_ms": 78.04089854471385,
+        "index_bytes": 22183936,
+        "accepted": false
+      },
+      {
+        "kind": "drop",
+        "indexes": 8,
+        "chosen": [
+          "customers(email, region_id)",
+          "customers(region_id, tier)",
+          "events(kind, customer_id)",
+          "events(kind, ts)",
+          "order_items(order_id, product_id)",
+          "order_items(product_id, qty)",
+          "orders(customer_id, placed_ts)",
+          "orders(status, placed_ts)"
+        ],
+        "predicted_ms": 132.29850854258984,
+        "measured_ms": 136.38359471224248,
+        "index_bytes": 20967424,
+        "accepted": false
+      },
+      {
+        "kind": "drop",
+        "indexes": 8,
+        "chosen": [
+          "customers(email, region_id)",
+          "events(kind, customer_id)",
+          "events(kind, ts)",
+          "order_items(order_id, product_id)",
+          "order_items(product_id, qty)",
+          "orders(customer_id, placed_ts)",
+          "orders(status, placed_ts)",
+          "products(brand_id)"
+        ],
+        "predicted_ms": 133.12470843084157,
+        "measured_ms": 80.44270449317992,
+        "index_bytes": 20713472,
+        "accepted": false
+      }
+    ]
+  },
+  "configs": {
+    "no-indexes": {
+      "indexes": 0,
+      "labels": [],
+      "read_ms": 2345.496106776409,
+      "write_ms": 4.911700030788779,
+      "total_ms": 2350.4078068071976,
+      "index_bytes": 0
+    },
+    "index-everything": {
+      "indexes": 32,
+      "labels": [
+        "customers(email)",
+        "customers(email, region_id)",
+        "customers(email, tier)",
+        "customers(region_id)",
+        "customers(region_id, email)",
+        "customers(region_id, tier)",
+        "events(customer_id)",
+        "events(customer_id, kind)",
+        "events(customer_id, ts)",
+        "events(kind)",
+        "events(kind, customer_id)",
+        "events(kind, ts)",
+        "events(ts)",
+        "order_items(order_id)",
+        "order_items(order_id, product_id)",
+        "order_items(order_id, product_id, qty, unit_cents)",
+        "order_items(product_id)",
+        "order_items(product_id, order_id)",
+        "order_items(product_id, qty)",
+        "orders(customer_id)",
+        "orders(customer_id, placed_ts)",
+        "orders(customer_id, placed_ts, status, total_cents)",
+        "orders(customer_id, status)",
+        "orders(status)",
+        "orders(status, customer_id)",
+        "orders(status, placed_ts)",
+        "products(brand_id)",
+        "products(brand_id, category_id)",
+        "products(brand_id, price_cents)",
+        "products(category_id)",
+        "products(category_id, brand_id)",
+        "products(category_id, price_cents)"
+      ],
+      "read_ms": 7.2978942189365625,
+      "write_ms": 211.1619000788778,
+      "total_ms": 218.45979429781437,
+      "index_bytes": 60710912
+    },
+    "ratio-greedy": {
+      "indexes": 11,
+      "labels": [
+        "customers(email)",
+        "customers(region_id, tier)",
+        "events(customer_id)",
+        "events(kind, ts)",
+        "order_items(order_id)",
+        "order_items(product_id)",
+        "order_items(product_id, order_id)",
+        "order_items(product_id, qty)",
+        "orders(customer_id)",
+        "orders(status, placed_ts)",
+        "products(category_id, brand_id)"
+      ],
+      "read_ms": 12.873792788013816,
+      "write_ms": 91.73179999925196,
+      "total_ms": 104.60559278726578,
+      "index_bytes": 28303360
+    },
+    "idxpayoff": {
+      "indexes": 9,
+      "labels": [
+        "customers(email, region_id)",
+        "customers(region_id, tier)",
+        "events(kind, customer_id)",
+        "events(kind, ts)",
+        "order_items(order_id, product_id)",
+        "order_items(product_id, qty)",
+        "orders(customer_id, placed_ts)",
+        "orders(status, placed_ts)",
+        "products(brand_id)"
+      ],
+      "read_ms": 28.73020654078573,
+      "write_ms": 51.21720000170171,
+      "total_ms": 79.94740654248744,
+      "index_bytes": 19927040
+    },
+    "milp-seed": {
+      "indexes": 9,
+      "labels": [
+        "customers(email, region_id)",
+        "customers(region_id, tier)",
+        "events(kind, customer_id)",
+        "events(kind, ts)",
+        "order_items(order_id, product_id)",
+        "order_items(product_id, qty)",
+        "orders(customer_id, placed_ts)",
+        "orders(status, placed_ts)",
+        "products(brand_id)"
+      ],
+      "read_ms": 28.73020654078573,
+      "write_ms": 51.21720000170171,
+      "total_ms": 79.94740654248744,
+      "index_bytes": 19927040
+    }
+  },
+  "sensitivity": [
+    {
+      "write_scale": 0.0,
+      "indexes": 32,
+      "bytes": 60702720,
+      "model_cost_ms": 56.386297452263534,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__email",
+        "idxpayoff_customers__email_region_id",
+        "idxpayoff_customers__email_tier",
+        "idxpayoff_customers__region_id",
+        "idxpayoff_customers__region_id_email",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__customer_id",
+        "idxpayoff_events__customer_id_kind",
+        "idxpayoff_events__customer_id_ts",
+        "idxpayoff_events__kind",
+        "idxpayoff_events__kind_customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_events__ts",
+        "idxpayoff_order_items__order_id",
+        "idxpayoff_order_items__order_id_product_id",
+        "idxpayoff_order_items__order_id_product_id_qty_unit_cents",
+        "idxpayoff_order_items__product_id",
+        "idxpayoff_order_items__product_id_order_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id",
+        "idxpayoff_orders__customer_id_placed_ts",
+        "idxpayoff_orders__customer_id_placed_ts_status_total_cents",
+        "idxpayoff_orders__customer_id_status",
+        "idxpayoff_orders__status",
+        "idxpayoff_orders__status_customer_id",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__brand_id",
+        "idxpayoff_products__brand_id_category_id",
+        "idxpayoff_products__brand_id_price_cents",
+        "idxpayoff_products__category_id",
+        "idxpayoff_products__category_id_brand_id",
+        "idxpayoff_products__category_id_price_cents"
+      ]
+    },
+    {
+      "write_scale": 0.25,
+      "indexes": 10,
+      "bytes": 24489984,
+      "model_cost_ms": 77.24739986588247,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__email_region_id",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__kind_customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id_product_id_qty_unit_cents",
+        "idxpayoff_order_items__product_id_order_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id_status",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__brand_id"
+      ]
+    },
+    {
+      "write_scale": 0.5,
+      "indexes": 10,
+      "bytes": 24489984,
+      "model_cost_ms": 97.74469997501001,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__email_region_id",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__kind_customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id_product_id_qty_unit_cents",
+        "idxpayoff_order_items__product_id_order_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id_status",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__brand_id"
+      ]
+    },
+    {
+      "write_scale": 1.0,
+      "indexes": 9,
+      "bytes": 18939904,
+      "model_cost_ms": 131.4864084124565,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__email_region_id",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__kind_customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id_product_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id_placed_ts",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__brand_id"
+      ]
+    },
+    {
+      "write_scale": 2.0,
+      "indexes": 9,
+      "bytes": 18939904,
+      "model_cost_ms": 190.1642088778317,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__email_region_id",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__kind_customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id_product_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id_placed_ts",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__brand_id"
+      ]
+    },
+    {
+      "write_scale": 4.0,
+      "indexes": 6,
+      "bytes": 16830464,
+      "model_cost_ms": 284.9916089326143,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__email_region_id",
+        "idxpayoff_events__kind_customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id_product_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id_placed_ts"
+      ]
+    }
+  ],
+  "frontier": [
+    {
+      "method": "exact",
+      "fraction": 0.1,
+      "budget_bytes": 6070272,
+      "indexes": 4,
+      "model_cost_ms": 739.2019013641402,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__email",
+        "idxpayoff_order_items__order_id",
+        "idxpayoff_orders__customer_id",
+        "idxpayoff_products__brand_id"
+      ],
+      "label": "exact@10",
+      "measured_ms": 894.482304691337,
+      "read_ms": 861.9215047219768,
+      "write_ms": 32.56079996936023,
+      "index_bytes": 6832128
+    },
+    {
+      "method": "exact",
+      "fraction": 0.2,
+      "budget_bytes": 12140544,
+      "indexes": 6,
+      "model_cost_ms": 209.50600691139698,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__region_id_email",
+        "idxpayoff_events__customer_id",
+        "idxpayoff_order_items__order_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id",
+        "idxpayoff_products__brand_id"
+      ],
+      "label": "exact@20",
+      "measured_ms": 170.21110688801855,
+      "read_ms": 111.41200689598918,
+      "write_ms": 58.79909999202937,
+      "index_bytes": 12898304
+    },
+    {
+      "method": "exact",
+      "fraction": 0.3,
+      "budget_bytes": 18210816,
+      "indexes": 8,
+      "model_cost_ms": 136.4703078288585,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__region_id_email",
+        "idxpayoff_events__kind_customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id_product_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__brand_id"
+      ],
+      "label": "exact@30",
+      "measured_ms": 88.45090179238468,
+      "read_ms": 30.435801949352026,
+      "write_ms": 58.01509984303266,
+      "index_bytes": 18018304
+    },
+    {
+      "method": "exact",
+      "fraction": 0.5,
+      "budget_bytes": 30351360,
+      "indexes": 9,
+      "model_cost_ms": 131.4864084124565,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__email_region_id",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__kind_customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id_product_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id_placed_ts",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__brand_id"
+      ],
+      "label": "exact@50",
+      "measured_ms": 78.77380098216236,
+      "read_ms": 27.23370085004717,
+      "write_ms": 51.540100132115185,
+      "index_bytes": 19181568
+    },
+    {
+      "method": "exact",
+      "fraction": 0.75,
+      "budget_bytes": 45527040,
+      "indexes": 9,
+      "model_cost_ms": 131.4864084124565,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__email_region_id",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__kind_customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id_product_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id_placed_ts",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__brand_id"
+      ],
+      "label": "exact@75",
+      "measured_ms": 81.03429991751909,
+      "read_ms": 27.72469981573522,
+      "write_ms": 53.30960010178387,
+      "index_bytes": 19927040
+    },
+    {
+      "method": "exact",
+      "fraction": 1.0,
+      "budget_bytes": 60702720,
+      "indexes": 9,
+      "model_cost_ms": 131.4864084124565,
+      "gap_percent": 0.0,
+      "chosen": [
+        "idxpayoff_customers__email_region_id",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__kind_customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id_product_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id_placed_ts",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__brand_id"
+      ],
+      "label": "exact@100",
+      "measured_ms": 82.46690849773586,
+      "read_ms": 28.315808391198516,
+      "write_ms": 54.15110010653734,
+      "index_bytes": 19927040
+    },
+    {
+      "method": "greedy",
+      "fraction": 0.1,
+      "budget_bytes": 6070272,
+      "indexes": 4,
+      "model_cost_ms": 741.5462015196681,
+      "gap_percent": null,
+      "chosen": [
+        "idxpayoff_customers__email",
+        "idxpayoff_order_items__order_id",
+        "idxpayoff_orders__customer_id",
+        "idxpayoff_products__category_id_brand_id"
+      ],
+      "label": "greedy@10",
+      "measured_ms": 921.6412954265252,
+      "read_ms": 894.05619550962,
+      "write_ms": 27.585099916905165,
+      "index_bytes": 6840320
+    },
+    {
+      "method": "greedy",
+      "fraction": 0.2,
+      "budget_bytes": 12140544,
+      "indexes": 8,
+      "model_cost_ms": 233.55830402579159,
+      "gap_percent": null,
+      "chosen": [
+        "idxpayoff_customers__email",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__customer_id",
+        "idxpayoff_order_items__order_id",
+        "idxpayoff_order_items__product_id",
+        "idxpayoff_orders__customer_id",
+        "idxpayoff_products__brand_id",
+        "idxpayoff_products__category_id_brand_id"
+      ],
+      "label": "greedy@20",
+      "measured_ms": 182.52060341183096,
+      "read_ms": 135.17600344493985,
+      "write_ms": 47.34459996689111,
+      "index_bytes": 13217792
+    },
+    {
+      "method": "greedy",
+      "fraction": 0.3,
+      "budget_bytes": 18210816,
+      "indexes": 9,
+      "model_cost_ms": 175.78000447247177,
+      "gap_percent": null,
+      "chosen": [
+        "idxpayoff_customers__email",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id",
+        "idxpayoff_order_items__product_id",
+        "idxpayoff_orders__customer_id",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__category_id_brand_id"
+      ],
+      "label": "greedy@30",
+      "measured_ms": 140.56400523986667,
+      "read_ms": 56.83300516102463,
+      "write_ms": 83.73100007884204,
+      "index_bytes": 16732160
+    },
+    {
+      "method": "greedy",
+      "fraction": 0.5,
+      "budget_bytes": 30351360,
+      "indexes": 11,
+      "model_cost_ms": 164.18230452109128,
+      "gap_percent": null,
+      "chosen": [
+        "idxpayoff_customers__email",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id",
+        "idxpayoff_order_items__product_id",
+        "idxpayoff_order_items__product_id_order_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__category_id_brand_id"
+      ],
+      "label": "greedy@50",
+      "measured_ms": 112.79410880524665,
+      "read_ms": 16.1672089016065,
+      "write_ms": 96.62689990364015,
+      "index_bytes": 25710592
+    },
+    {
+      "method": "greedy",
+      "fraction": 0.75,
+      "budget_bytes": 45527040,
+      "indexes": 11,
+      "model_cost_ms": 164.18230452109128,
+      "gap_percent": null,
+      "chosen": [
+        "idxpayoff_customers__email",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id",
+        "idxpayoff_order_items__product_id",
+        "idxpayoff_order_items__product_id_order_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__category_id_brand_id"
+      ],
+      "label": "greedy@75",
+      "measured_ms": 109.6693065483123,
+      "read_ms": 13.777106534689665,
+      "write_ms": 95.89220001362264,
+      "index_bytes": 25710592
+    },
+    {
+      "method": "greedy",
+      "fraction": 1.0,
+      "budget_bytes": 60702720,
+      "indexes": 11,
+      "model_cost_ms": 164.18230452109128,
+      "gap_percent": null,
+      "chosen": [
+        "idxpayoff_customers__email",
+        "idxpayoff_customers__region_id_tier",
+        "idxpayoff_events__customer_id",
+        "idxpayoff_events__kind_ts",
+        "idxpayoff_order_items__order_id",
+        "idxpayoff_order_items__product_id",
+        "idxpayoff_order_items__product_id_order_id",
+        "idxpayoff_order_items__product_id_qty",
+        "idxpayoff_orders__customer_id",
+        "idxpayoff_orders__status_placed_ts",
+        "idxpayoff_products__category_id_brand_id"
+      ],
+      "label": "greedy@100",
+      "measured_ms": 108.64570445846766,
+      "read_ms": 14.69930459279567,
+      "write_ms": 93.94639986567199,
+      "index_bytes": 25710592
+    }
+  ],
+  "drift": {
+    "first_ms": 2442.7971005206928,
+    "last_ms": 2441.3219006964937
+  },
+  "stats": {
+    "index_builds": 277.0,
+    "statements_timed": 4182.0,
+    "candidate_bytes_total": 60702720.0,
+    "greedy_model_cost_ms": 164.18230452109128,
+    "sum_of_singleton_bytes": 18939904.0
+  },
+  "ddl": [
+    "CREATE INDEX idxpayoff_customers__email_region_id ON customers(email, region_id)",
+    "CREATE INDEX idxpayoff_customers__region_id_tier ON customers(region_id, tier)",
+    "CREATE INDEX idxpayoff_events__kind_customer_id ON events(kind, customer_id)",
+    "CREATE INDEX idxpayoff_events__kind_ts ON events(kind, ts)",
+    "CREATE INDEX idxpayoff_order_items__order_id_product_id ON order_items(order_id, product_id)",
+    "CREATE INDEX idxpayoff_order_items__product_id_qty ON order_items(product_id, qty)",
+    "CREATE INDEX idxpayoff_orders__customer_id_placed_ts ON orders(customer_id, placed_ts)",
+    "CREATE INDEX idxpayoff_orders__status_placed_ts ON orders(status, placed_ts)",
+    "CREATE INDEX idxpayoff_products__brand_id ON products(brand_id)"
+  ]
+}

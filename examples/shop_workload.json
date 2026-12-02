@@ -1,0 +1,101 @@
+{
+  "name": "shop-one-second",
+  "_comment": "One workload unit is roughly one second of traffic for a small order backend: 230 read executions, 400 inserted rows and 200 status updates. Weights are execution counts, so every cost in the report is milliseconds of database time per second of traffic.",
+  "reads": [
+    {
+      "id": "orders_by_customer",
+      "weight": 40,
+      "sql": "SELECT id, placed_ts, status, total_cents FROM orders WHERE customer_id = 4211"
+    },
+    {
+      "id": "orders_in_window",
+      "weight": 2,
+      "sql": "SELECT count(*) FROM orders WHERE placed_ts BETWEEN 1670000000 AND 1671000000"
+    },
+    {
+      "id": "items_by_product",
+      "weight": 15,
+      "sql": "SELECT count(*), sum(qty) FROM order_items WHERE product_id = 3312"
+    },
+    {
+      "id": "items_of_order",
+      "weight": 60,
+      "sql": "SELECT product_id, qty, unit_cents FROM order_items WHERE order_id = 90210"
+    },
+    {
+      "id": "events_of_customer",
+      "weight": 30,
+      "sql": "SELECT ts FROM events WHERE customer_id = 777 AND kind = 3"
+    },
+    {
+      "id": "region_status_join",
+      "weight": 4,
+      "sql": "SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.region_id = 5 AND o.status = 2 LIMIT 50"
+    },
+    {
+      "id": "category_rollup",
+      "weight": 1,
+      "sql": "SELECT p.id, sum(i.qty) FROM order_items i JOIN products p ON p.id = i.product_id WHERE p.category_id = 11 GROUP BY p.id"
+    },
+    {
+      "id": "recent_by_status",
+      "weight": 6,
+      "sql": "SELECT id, placed_ts FROM orders WHERE status = 1 ORDER BY placed_ts DESC LIMIT 25"
+    },
+    {
+      "id": "items_of_customer",
+      "weight": 8,
+      "sql": "SELECT count(*) FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.customer_id = 1500"
+    },
+    {
+      "id": "tier_mix_in_region",
+      "weight": 2,
+      "sql": "SELECT c.tier, count(*) FROM customers c WHERE c.region_id = 3 GROUP BY c.tier"
+    },
+    {
+      "id": "brand_price_filter",
+      "weight": 5,
+      "sql": "SELECT id, price_cents FROM products WHERE brand_id = 55 AND price_cents > 20000"
+    },
+    {
+      "id": "event_kind_rollup",
+      "weight": 1,
+      "sql": "SELECT e.kind, count(*) FROM events e WHERE e.ts > 1690000000 GROUP BY e.kind"
+    },
+    {
+      "id": "customer_by_email",
+      "weight": 50,
+      "sql": "SELECT id, tier FROM customers WHERE email = 'customer029999@example.invalid'"
+    },
+    {
+      "id": "brand_order_join",
+      "weight": 3,
+      "sql": "SELECT o.id FROM orders o JOIN order_items i ON i.order_id = o.id JOIN products p ON p.id = i.product_id WHERE p.brand_id = 9 AND o.status = 0 LIMIT 100"
+    },
+    {
+      "id": "customer_range_status",
+      "weight": 3,
+      "sql": "SELECT count(*) FROM orders WHERE customer_id BETWEEN 100 AND 400 AND status = 4"
+    }
+  ],
+  "writes": [
+    {
+      "id": "insert_items",
+      "weight": 1,
+      "sql": "WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < 200) INSERT INTO order_items(id, order_id, product_id, qty, unit_cents) SELECT 10000000 + i, (i * 7919) % 120000, (i * 104729) % 6000, 1 + (i % 5), 100 + (i % 40000) FROM s",
+      "undo": "DELETE FROM order_items WHERE id >= 10000000"
+    },
+    {
+      "id": "insert_events",
+      "weight": 1,
+      "sql": "WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < 200) INSERT INTO events(id, customer_id, kind, ts) SELECT 10000000 + i, (i * 7919) % 30000, i % 8, 1690000000 + i FROM s",
+      "undo": "DELETE FROM events WHERE id >= 10000000"
+    },
+    {
+      "id": "update_order_status",
+      "weight": 1,
+      "sql": "UPDATE orders SET status = (id * 3) % 5 WHERE id <= 200",
+      "undo": "UPDATE orders SET status = (id * 7919) % 5 WHERE id <= 200"
+    }
+  ]
+}
